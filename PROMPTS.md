@@ -104,7 +104,6 @@ TI-Metrics/
 ```
 - **Solución Final Aplicada:** Creación de los orquestadores finales que generan tanto la salida por consola como los reportes estructurados en la carpeta data/.
 
-
 ## HITO 2 
 
 ### Registro de Prompt # 1
@@ -467,7 +466,7 @@ if __name__ == "__main__":
 - **Fecha:** 2026-12-29 
 - **Módulo/Función:** docs/UML (Diagrama de clases en PlantUML: IpService, ErrorHttp, BaseIpParser, Metricas, Reporte)
 - **Prompt Enviado:** "Sí, por eso hay que pensar bien el UML en función de los dos hitos..." / "Me voy a quedar con la de Plant... ¿cómo tú de manera objetiva mejorarías este UML?"
-- **Respuesta de la IA:** Se corrigió el flujo y las dependencias del diagrama UML de clases, removiendo Main del diagrama para mantenerlo como orquestador externo y ordenando las familias (IpService, ErrorHttp con Error400/Error500, BaseIpParser con CsvParser/JsonParser, Metricas y Reporte). Se reemplazó la dependencia falsa ErrorHttp --> BaseIpParser por relaciones reales de dominio (IpService ..> ErrorHttp, BaseIpParser ..> Metricas, Metricas --> Reporte, ErrorHttp "0..1" --> Reporte) y se exportó en MERMAID con linetype ortho, visibilidad (+/-), métodos abstractos y la paleta de colores definida (#4B63B6, #A88AED, #7CB8C0, #CBD83B, #FFFFEE).
+- **Respuesta de la IA:** Se corrigió el flujo y las dependencias del diagrama UML de clases, removiendo Main del diagrama para mantenerlo como orquestador externo y ordenando las familias (IpService, ErrorHttp con Error400/Error500, BaseIpParser con CsvParser/JsonParser, Metricas y Reporte). Se reemplazó la dependencia falsa ErrorHttp --> BaseIpParser por relaciones reales de dominio (IpService …> ErrorHttp, BaseIpParser …> Metricas, Metricas --> Reporte, ErrorHttp "0..1" --> Reporte) y se exportó en MERMAID con linetype ortho, visibilidad (+/-), métodos abstractos y la paleta de colores definida (#4B63B6, #A88AED, #7CB8C0, #CBD83B, #FFFFEE).
 - **Análisis Crítico:** El diagrama inicial en Mermaid mezclaba a Main con las clases del dominio, generaba flechas diagonales confusas en las jerarquías de herencia y sugería que BaseIpParser dependía de ErrorHttp para funcionar. Al pasarlo a PlantUML con líneas ortogonales y alinear la notación con el criterio de evaluación del examen (visibilidad, tipado, clases abstractas y multiplicidad), el diseño refleja de forma objetiva qué depende de qué sin acoplamientos artificiales y deja lista la base para refactorizar los parsers e implementar las pruebas unitarias.
 - **Solución Final Aplicada:**
 ```
@@ -538,4 +537,68 @@ classDiagram
     style JsonParser fill:#7CB8C0,color:#000000
     style Metricas fill:#CBD83B,color:#000000
     style Reporte fill:#FFFFEE,color:#000000
+```
+
+## HITO 3
+
+### Registro de Prompt # 1
+- **Fecha:** 2026-12-30
+- **Módulo/Función:** src/services/IpService.py (init, consultar_ip, _validar_respuesta)
+- **Prompt Enviado:** Evalúame la refactorización de IpService bajo enfoque OOP con validación de parámetros y separación de responsabilidades.
+- **Respuesta de la IA:** Se consolidó __init__ validando timeout positivo, consultar_ip() devolviendo datos crudos y estado HTTP, y _validar_respuesta() como @staticmethod.
+- **Análisis Crítico:** Validar el timeout en el constructor y normalizar la respuesta impide que errores de red o URLs mal formadas rompan el pipeline aguas arriba.
+- **Solución Final Aplicada:** 
+```
+@staticmethod
+def _validar_respuesta(respuesta) -> bool:
+    return respuesta is not None and hasattr(respuesta, "status_code")
+```
+### Registro de Prompt # 2
+- **Fecha:** 2026-12-30
+- **Módulo/Función:** tests/test_IpService.py
+- **Prompt Enviado:** Podrías evaluarme las unitarias de IpService con fixtures, parametrización y validación de bordes.
+- **Respuesta de la IA:** Las pruebas unitarias de tests/test_IpService.py tienen que seguir el patrón AAA, con monkeypatch sobre requests.get, casos frontera parametrizados ("", " ", "\t") y aserciones de timeout/códigos HTTP.
+- **Análisis Crítico:** Aislar las llamadas externas con mocks/monkeypatch permite evaluar la lógica sin depender de conectividad ni límites de rate limit de la API.
+- **Solución Final Aplicada:**
+```
+from src.services.IpService import IpService
+
+@pytest.mark.parametrize("ip_entrada", ["", " ", "\t"])
+def test_consultar_ip_vacia_o_espacios_frontera(servicio_ip: IpService, ip_entrada: str) -> None:
+    resultado = servicio_ip.consultar_ip(ip_entrada)
+    assert servicio_ip.estado == 400
+```
+### Registro de Prompt # 3
+- **Fecha:** 2026-12-30
+- **Módulo/Función:** src/models/Errores.py, tests/test_ErrorHttp.py
+- **Prompt Enviado:** Refactorización de `ErrorHttp`, `Error400` y `Error500` con control defensivo, retorno en diccionario y pruebas unitarias.
+- **Respuesta de la IA:** Se corrigió el bug en `Error500.detalle_error()` (que reutilizaba el texto de error de cliente), se estandarizó `detalle_error()` a `dict`, se añadieron validaciones para `codigo` (`int` no `bool`) y `mensaje` (no vacío y recortado con `strip()`), y se ordenó `tests/test_ErrorHttp.py` incluyendo la defensa de clase abstracta.
+- **Análisis Crítico:** Mantener las clases juntas en `Errores.py` evita fragmentación innecesaria, y dejar la advertencia amarilla del IDE en la prueba de instanciación abstracta tras verificar que `pytest` pasa evita alterar el comportamiento del test.
+- **Solución Final Aplicada:**
+```
+class ErrorHttp(ABC):
+
+    def __init__(self, codigo: int, mensaje: str, ip_servicio: IpService | None = None):
+        if isinstance(codigo, bool) or not isinstance(codigo, int):
+            raise ValueError("El código HTTP debe ser un entero válido.")
+        if not isinstance(mensaje, str) or not mensaje.strip():
+            raise ValueError("El mensaje de error no puede estar vacío.")
+        self.codigo = codigo
+        self.mensaje = mensaje.strip()
+        self.ip_servicio = ip_servicio
+```
+```
+from typing import Any
+import pytest
+from src.models.Errores import Error400, Error500, ErrorHttp
+
+class _ErrorPrueba(ErrorHttp):
+    def detalle_error(self) -> dict:
+        return {"codigo": self.codigo, "mensaje": self.mensaje}
+
+
+def test_error_http_es_abstracta_y_no_se_puede_instanciar() -> None:
+    clase_abstracta: Any = ErrorHttp
+    with pytest.raises(TypeError):
+        clase_abstracta(400, "fallo") # noinspection PyAbstractClass
 ```
