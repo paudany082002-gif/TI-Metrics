@@ -463,3 +463,79 @@ if __name__ == "__main__":
     reporte.guardar_json()
     print(f"Reporte generado correctamente en: {ruta_reporte}")
 ```
+### Registro de Prompt # 9
+- **Fecha:** 2026-12-29 
+- **Módulo/Función:** docs/UML (Diagrama de clases en PlantUML: IpService, ErrorHttp, BaseIpParser, Metricas, Reporte)
+- **Prompt Enviado:** "Sí, por eso hay que pensar bien el UML en función de los dos hitos..." / "Me voy a quedar con la de Plant... ¿cómo tú de manera objetiva mejorarías este UML?"
+- **Respuesta de la IA:** Se corrigió el flujo y las dependencias del diagrama UML de clases, removiendo Main del diagrama para mantenerlo como orquestador externo y ordenando las familias (IpService, ErrorHttp con Error400/Error500, BaseIpParser con CsvParser/JsonParser, Metricas y Reporte). Se reemplazó la dependencia falsa ErrorHttp --> BaseIpParser por relaciones reales de dominio (IpService ..> ErrorHttp, BaseIpParser ..> Metricas, Metricas --> Reporte, ErrorHttp "0..1" --> Reporte) y se exportó en MERMAID con linetype ortho, visibilidad (+/-), métodos abstractos y la paleta de colores definida (#4B63B6, #A88AED, #7CB8C0, #CBD83B, #FFFFEE).
+- **Análisis Crítico:** El diagrama inicial en Mermaid mezclaba a Main con las clases del dominio, generaba flechas diagonales confusas en las jerarquías de herencia y sugería que BaseIpParser dependía de ErrorHttp para funcionar. Al pasarlo a PlantUML con líneas ortogonales y alinear la notación con el criterio de evaluación del examen (visibilidad, tipado, clases abstractas y multiplicidad), el diseño refleja de forma objetiva qué depende de qué sin acoplamientos artificiales y deja lista la base para refactorizar los parsers e implementar las pruebas unitarias.
+- **Solución Final Aplicada:**
+```
+classDiagram
+    class IpService {
+        -str base_url
+        -float timeout
+        +consultar_ip(ip: str) dict
+        -validar_respuesta(data: dict) bool
+    }
+
+    class ErrorHttp {
+        <<abstract>>
+        +int codigo
+        +str mensaje
+        +mostrar_error() str
+        +detalle_error()* dict
+    }
+    class Error400 {
+        +detalle_error() dict
+    }
+    class Error500 {
+        +detalle_error() dict
+    }
+
+    class BaseIpParser {
+        <<abstract>>
+        +parsear(fuente: Path) list
+        #deduplicar(registros: list) list
+    }
+    class CsvParser {
+        +parsear(fuente: Path) list
+    }
+    class JsonParser {
+        +parsear(fuente: Path) list
+    }
+
+    class Metricas {
+        -list registros
+        +list ips_criticas
+        +indicador_error_400() dict
+        +indicador_error_500() dict
+        +resumen_metricas() dict
+    }
+
+    class Reporte {
+        -Path ruta_salida
+        +construir_payload(metricas: Metricas, error: ErrorHttp) dict
+        +guardar_json(payload: dict) Path
+    }
+
+    ErrorHttp <|-- Error400
+    ErrorHttp <|-- Error500
+    BaseIpParser <|-- CsvParser
+    BaseIpParser <|-- JsonParser
+
+    IpService ..> ErrorHttp : si falla consulta
+    BaseIpParser ..> Metricas : registros limpios
+    Metricas --> Reporte : resumen y críticas
+    ErrorHttp "0..1" --> Reporte : detalle 500
+
+    style IpService fill:#4B63B6,color:#FFFFFF
+    style ErrorHttp fill:#A88AED,color:#000000
+    style Error400 fill:#A88AED,color:#000000
+    style Error500 fill:#A88AED,color:#000000
+    style BaseIpParser fill:#7CB8C0,color:#000000
+    style CsvParser fill:#7CB8C0,color:#000000
+    style JsonParser fill:#7CB8C0,color:#000000
+    style Metricas fill:#CBD83B,color:#000000
+    style Reporte fill:#FFFFEE,color:#000000
+```
