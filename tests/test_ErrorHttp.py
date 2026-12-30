@@ -6,7 +6,6 @@ class _ErrorPrueba(ErrorHttp):
     def detalle_error(self) -> dict:
         return {"codigo": self.codigo, "mensaje": self.mensaje}
 
-
 def test_error_http_es_abstracta_y_no_se_puede_instanciar() -> None:
     clase_abstracta: Any = ErrorHttp
     with pytest.raises(TypeError):
