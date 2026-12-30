@@ -1,0 +1,67 @@
+classDiagram
+    class IpService {
+        -str base_url
+        -float timeout
+        +consultar_ip(ip: str) dict
+        -validar_respuesta(data: dict) bool
+    }
+
+    class ErrorHttp {
+        <<abstract>>
+        +int codigo
+        +str mensaje
+        +mostrar_error() str
+        +detalle_error()* dict
+    }
+    class Error400 {
+        +detalle_error() dict
+    }
+    class Error500 {
+        +detalle_error() dict
+    }
+
+    class BaseIpParser {
+        <<abstract>>
+        +parsear(fuente: Path) list
+        #deduplicar(registros: list) list
+    }
+    class CsvParser {
+        +parsear(fuente: Path) list
+    }
+    class JsonParser {
+        +parsear(fuente: Path) list
+    }
+
+    class Metricas {
+        -list registros
+        +list ips_criticas
+        +indicador_error_400() dict
+        +indicador_error_500() dict
+        +resumen_metricas() dict
+    }
+
+    class Reporte {
+        -Path ruta_salida
+        +construir_payload(metricas: Metricas, error: ErrorHttp) dict
+        +guardar_json(payload: dict) Path
+    }
+
+    ErrorHttp <|-- Error400
+    ErrorHttp <|-- Error500
+    BaseIpParser <|-- CsvParser
+    BaseIpParser <|-- JsonParser
+
+    IpService ..> ErrorHttp : si falla consulta
+    BaseIpParser ..> Metricas : registros limpios
+    Metricas --> Reporte : resumen y críticas
+    ErrorHttp "0..1" --> Reporte : detalle 500
+
+    style IpService fill:#4B63B6,color:#FFFFFF
+    style ErrorHttp fill:#A88AED,color:#000000
+    style Error400 fill:#A88AED,color:#000000
+    style Error500 fill:#A88AED,color:#000000
+    style BaseIpParser fill:#7CB8C0,color:#000000
+    style CsvParser fill:#7CB8C0,color:#000000
+    style JsonParser fill:#7CB8C0,color:#000000
+    style Metricas fill:#CBD83B,color:#000000
+    style Reporte fill:#FFFFEE,color:#000000
