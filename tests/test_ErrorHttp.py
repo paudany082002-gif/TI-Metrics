@@ -6,10 +6,11 @@ class _ErrorPrueba(ErrorHttp):
     def detalle_error(self) -> dict:
         return {"codigo": self.codigo, "mensaje": self.mensaje}
 
+
 def test_error_http_es_abstracta_y_no_se_puede_instanciar() -> None:
     clase_abstracta: Any = ErrorHttp
     with pytest.raises(TypeError):
-        clase_abstragit add tests/test_ErrorHttp.pycta(400, "fallo")  # noinspection PyAbstractClass
+        clase_abstracta(400, "fallo") # noinspection PyAbstractClass
 
 @pytest.mark.parametrize("codigo_invalido", [True, False, "400", 400.0, None])
 def test_codigo_no_entero_o_booleano_lanza_value_error(codigo_invalido) -> None:
