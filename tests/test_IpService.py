@@ -1,7 +1,7 @@
 import pytest
 import requests
 
-from src.services.IpService import IpService  # Ajusta a src.ip_service si usas snake_case
+from src.services.IpService import IpService
 
 
 class _RespuestaFalsa:
